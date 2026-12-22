@@ -104,7 +104,7 @@ const Dashboard = () => {
   const [chartType, setChartType] = useState('line');
   const [dateMode, setDateMode] = useState('emision'); // 'emision' | 'vigencia'
   const [metric, setMetric] = useState('premio'); // 'premio' | 'cantidad'
-  const [rangeFilter, setRangeFilter] = useState('all'); // '12m' | '2026' | '3y' | 'all'
+  const [rangeFilter, setRangeFilter] = useState('12m'); // '12m' | '2026' | '3y' | 'all'
   const [isChartExpanded, setIsChartExpanded] = useState(false);
 
   // React Query: Carga optimizada y cacheada de estadísticas generales
@@ -117,14 +117,22 @@ const Dashboard = () => {
     queryFn: getDashboardStats,
   });
 
-  // React Query: Pólizas para cálculo de vencimientos próximos y evolución temporal
+  const needsPolizasFallback = Boolean(
+    stats && (
+      stats.cantProximosVencimientos == null ||
+      (dateMode === 'vigencia' && !Array.isArray(stats.polizasPorInicioVigencia))
+    )
+  );
+
+  // Fallback solo si el backend aún no provee cantProximosVencimientos o polizasPorInicioVigencia
   const { 
     data: polizasData, 
     isLoading: isLoadingPolizas, 
     isError: isErrorPolizas 
   } = useQuery({
     queryKey: ['polizas', 'dashboard'],
-    queryFn: () => getPolizas({ size: 500 }),
+    queryFn: () => getPolizas({ size: 2000, sort: 'finVigencia,asc' }),
+    enabled: needsPolizasFallback,
   });
 
   const polizas = useMemo(() => {
@@ -133,8 +141,8 @@ const Dashboard = () => {
     return [];
   }, [polizasData]);
 
-  const loading = isLoadingStats || isLoadingPolizas;
-  const error = (isErrorStats || isErrorPolizas) 
+  const loading = isLoadingStats || (needsPolizasFallback && isLoadingPolizas);
+  const error = (isErrorStats || (needsPolizasFallback && isErrorPolizas)) 
     ? "No se pudieron cargar las estadísticas. Verifica tu conexión al servidor." 
     : null;
 
@@ -143,25 +151,36 @@ const Dashboard = () => {
   const polizasActivas = stats?.cantPolizasActivas || 0;
   const porCompania = stats?.polizasPorCompania || [];
 
-  const today = new Date();
-  const next30Days = new Date();
-  next30Days.setDate(today.getDate() + 30);
-  
-  const proximosVencimientos = polizas.filter(p => {
-    if (!p.finVigencia) return false;
-    const fechaFin = new Date(p.finVigencia + 'T00:00:00');
-    return fechaFin >= today && fechaFin <= next30Days;
-  }).length;
+  const proximosVencimientos = useMemo(() => {
+    if (stats?.cantProximosVencimientos != null) {
+      return Number(stats.cantProximosVencimientos);
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const next30Days = new Date(today);
+    next30Days.setDate(today.getDate() + 30);
+    next30Days.setHours(23, 59, 59, 999);
+
+    return polizas.filter(p => {
+      if (!p.finVigencia) return false;
+      const fechaFin = new Date(p.finVigencia + 'T00:00:00');
+      return fechaFin >= today && fechaFin <= next30Days;
+    }).length;
+  }, [stats, polizas]);
 
   // Construcción de la línea de tiempo completa
   const fullTimelineData = useMemo(() => {
-    // Caso 1: Modo emisión y stats.polizasPorMes disponible desde el backend
-    if (dateMode === 'emision' && Array.isArray(stats?.polizasPorMes) && stats.polizasPorMes.length > 0) {
+    const backendSeries = dateMode === 'emision'
+      ? stats?.polizasPorMes
+      : stats?.polizasPorInicioVigencia;
+
+    // Caso 1: Serie mensual precalculada en el backend sobre el 100% de las pólizas activas
+    if (Array.isArray(backendSeries) && backendSeries.length > 0) {
       const rawMap = {};
       let minDate = null;
       let maxDate = null;
 
-      stats.polizasPorMes.forEach((item) => {
+      backendSeries.forEach((item) => {
         const anio = Number(item.anio);
         const mes = Number(item.mes);
         if (anio && mes && mes >= 1 && mes <= 12) {

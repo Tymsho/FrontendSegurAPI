@@ -52,7 +52,7 @@ const Clientes = () => {
   const handleSearch = (e) => {
     e.preventDefault();
     setPage(0); // Reiniciar a la primera página al filtrar
-    setFiltro(searchInput);
+    setFiltro(searchInput.trim());
   };
 
   const handleOpenModal = (cliente = null) => {
@@ -86,14 +86,21 @@ const Clientes = () => {
         </div>
         
         <div className="flex w-full md:w-auto items-center gap-2">
-          <form onSubmit={handleSearch} className="relative w-full md:w-64">
+          <form onSubmit={handleSearch} className="relative w-full md:w-72">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input 
               type="search" 
-              placeholder="Buscar por nombre..." 
+              placeholder="Buscar por nombre, razón social o DNI..." 
               className="pl-9 w-full bg-background"
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSearchInput(val);
+                if (val === '' && filtro !== '') {
+                  setPage(0);
+                  setFiltro('');
+                }
+              }}
             />
           </form>
           <Button 

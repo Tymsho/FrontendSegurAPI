@@ -64,7 +64,7 @@ const Polizas = () => {
   const handleSearch = (e) => {
     e.preventDefault();
     setPage(0);
-    setFiltroNroPza(searchInput);
+    setFiltroNroPza(searchInput.trim());
   };
 
   const handleOpenModal = (poliza = null) => {
@@ -134,7 +134,14 @@ const Polizas = () => {
               placeholder="Buscar por número..." 
               className="pl-9 w-full bg-background"
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSearchInput(val);
+                if (val === '' && filtroNroPza !== '') {
+                  setPage(0);
+                  setFiltroNroPza('');
+                }
+              }}
             />
           </form>
           <Button 
