@@ -28,26 +28,28 @@ const Polizas = () => {
   const [searchInput, setSearchInput] = useState('');
   const [sort, setSort] = useState('premio,desc');
   const [ocultarPremioCero, setOcultarPremioCero] = useState(false);
+  const [estadoFiltro, setEstadoFiltro] = useState('ACTIVAS');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [polizaEditing, setPolizaEditing] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['polizas', page, size, filtroNroPza, sort, ocultarPremioCero],
+    queryKey: ['polizas', page, size, filtroNroPza, sort, ocultarPremioCero, estadoFiltro],
     queryFn: () => getPolizas({
       page,
       size,
       nroPza: filtroNroPza,
       sort,
+      estado: estadoFiltro,
       ocultarPremioCero: ocultarPremioCero || undefined,
     }),
   });
 
   const content = data?.content || data?.data || data || [];
-  const polizas = Array.isArray(content) ? content.filter(p => p.activo !== false) : [];
+  const polizas = Array.isArray(content) ? content : [];
   const totalPages = data?.totalPages || 1;
-  const totalElements = data?.totalElements || polizas.length;
+  const totalElements = data?.totalElements ?? polizas.length;
 
   const deleteMutation = useMutation({
     mutationFn: deletePoliza,
@@ -163,11 +165,36 @@ const Polizas = () => {
             <div>
               <CardTitle>Listado de Pólizas</CardTitle>
               <CardDescription>
-                {totalElements} pólizas activas.
+                {estadoFiltro === 'ACTIVAS' && `${totalElements} pólizas activas.`}
+                {estadoFiltro === 'INACTIVAS' && `${totalElements} pólizas anuladas o vencidas.`}
+                {estadoFiltro === 'TODAS' && `${totalElements} pólizas emitidas en total.`}
               </CardDescription>
             </div>
             
             <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex p-0.5 bg-background border border-border rounded-lg gap-0.5">
+                {[
+                  { id: 'ACTIVAS', label: 'Activas' },
+                  { id: 'INACTIVAS', label: 'Anuladas / Vencidas' },
+                  { id: 'TODAS', label: 'Todas' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setEstadoFiltro(tab.id);
+                      setPage(0);
+                    }}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer transition-all duration-150 ${
+                      estadoFiltro === tab.id
+                        ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
               <Select 
                 value={sort} 
                 onValueChange={(val) => { 
@@ -281,6 +308,17 @@ const Polizas = () => {
                         <div className="flex flex-col text-xs space-y-1">
                           <span className="text-emerald-500 font-medium">Desde: {formatDate(poliza.inicioVigencia)}</span>
                           <span className="text-rose-500 font-medium">Hasta: {formatDate(poliza.finVigencia)}</span>
+                          {poliza.estadoVigencia && poliza.estadoVigencia !== 'ACTIVA' && (
+                            <span
+                              className={`inline-flex w-fit items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                                poliza.estadoVigencia === 'ANULADA'
+                                  ? 'bg-destructive/10 text-destructive border-destructive/30'
+                                  : 'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                              }`}
+                            >
+                              {poliza.estadoVigencia === 'ANULADA' ? 'Anulada' : 'Vencida'}
+                            </span>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -305,9 +343,11 @@ const Polizas = () => {
                           <Button variant="ghost" size="icon" onClick={() => handleOpenModal(poliza)}>
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => handleDelete(poliza.id)} className="text-destructive hover:text-destructive hover:bg-destructive/10">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {poliza.activo !== false && (
+                            <Button variant="ghost" size="icon" onClick={() => handleDelete(poliza.id)} className="text-destructive hover:text-destructive hover:bg-destructive/10" title="Anular póliza">
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

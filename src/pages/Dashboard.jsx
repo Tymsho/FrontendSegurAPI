@@ -360,11 +360,13 @@ const Dashboard = () => {
       ? formatYAxisTick
       : (v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v);
 
+    const chartInstanceKey = `${chartType}-${dateMode}-${rangeFilter}-${monthlyTimelineData.length}`;
+
     return (
       <div className={`w-full ${containerHeight}`}>
         <ResponsiveContainer width="100%" height="100%">
           {chartType === 'line' ? (
-            <AreaChart data={monthlyTimelineData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <AreaChart key={chartInstanceKey} data={monthlyTimelineData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="lineAnchorGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.15} />
@@ -412,7 +414,7 @@ const Dashboard = () => {
               />
             </AreaChart>
           ) : (
-            <BarChart data={monthlyTimelineData} margin={{ top: 15, right: 15, left: 10, bottom: 10 }}>
+            <BarChart key={chartInstanceKey} data={monthlyTimelineData} margin={{ top: 15, right: 15, left: 10, bottom: 10 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
               <XAxis 
                 dataKey="mes" 
@@ -662,9 +664,9 @@ const Dashboard = () => {
                 {activeTab === 'distribution' && 'Composición de Cartera'}
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {activeTab === 'timeline' && (metric === 'premio' ? 'Evolución mensual de premios emitidos por período' : 'Evolución mensual de cantidad de pólizas emitidas por período')}
-                {activeTab === 'companies' && 'Volumen de pólizas agrupadas por aseguradora'}
-                {activeTab === 'distribution' && 'Desglose proporcional por ramo y método de cobro'}
+                {activeTab === 'timeline' && (metric === 'premio' ? 'Comportamiento histórico mensual de premios emitidos por el productor' : 'Comportamiento histórico mensual de pólizas emitidas por el productor')}
+                {activeTab === 'companies' && 'Historial total de pólizas emitidas agrupadas por aseguradora'}
+                {activeTab === 'distribution' && 'Desglose histórico de todas las emisiones por ramo y método de cobro'}
               </p>
             </div>
 
